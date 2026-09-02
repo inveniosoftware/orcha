@@ -64,7 +64,11 @@ class Creator(BaseModel):
 
     def normalize_for_comparison(self, matched=None) -> dict:
         """Return the dictionary with name, affiliation, and ORCID."""
-        return {"name": self.name, "orcid": self.orcid, "affiliation": self.affiliation}
+        return {
+            "name": self.name,
+            "orcid": self.orcid,
+            "affiliations": self.affiliations or None,
+        }
 
 
 class TitleSuggestion(BaseModel):
