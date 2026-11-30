@@ -43,9 +43,15 @@ class ExtractedMetadata(BaseModel):
     description: str | None = Field(
         default=None,
         description=(
-            "Abstract or executive summary of the document, copied word-for-word, "
-            "complete and unchanged; never paraphrase, shorten, or write a new "
-            "summary. Null if the document has no abstract or summary."
+            "Abstract or executive summary, copied word-for-word in reading order; "
+            "never paraphrase, shorten, or write a new summary. It may be unlabeled: "
+            "then it is the paragraph summarizing the work, after the title, authors, "
+            "and affiliations and before the introduction. Only fix PDF-extraction "
+            "artifacts: missing spaces between fused words and words hyphenated "
+            "across line breaks. Leave out lines from a neighbouring column, sidebar, "
+            "header, or copyright notice, and stop before keywords or the "
+            "introduction. Null when no such paragraph exists, as is typical for "
+            "slides and posters; never assemble one from bullet points or headings."
         ),
         examples=["The abstract of the document, word for word."],
     )
