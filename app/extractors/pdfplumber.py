@@ -3,6 +3,7 @@
 
 """PDFPlumber-based PDF extractor."""
 
+import logging
 import re
 from io import BytesIO
 from typing import Any, Dict, List, Optional
@@ -12,6 +13,11 @@ from idutils.validators import is_orcid
 
 from .base import BaseExtractor
 from .utils import resolve_pages
+
+logger = logging.getLogger(__name__)
+
+# Below this many characters the pages have no usable text layer.
+_MIN_TEXT_CHARS = 50
 
 # Tolerances in PDF points for tying an ORCID icon to its author's name: the
 # icon sits on the name's text line, just past its right edge. Empirical, tuned
@@ -80,6 +86,14 @@ class PdfplumberExtractor(BaseExtractor):
         # Tables go in `extra`, not `full_text`; the page text already holds each
         # cell in reading order.
         full_text = "\n\n".join(full_text_parts)
+
+        if len(full_text.strip()) < _MIN_TEXT_CHARS:
+            # pdfplumber can't OCR; PyMuPDF OCRs pages without a text layer
+            # using Tesseract.
+            from .pymupdf import PymupdfExtractor
+
+            logger.info("No text layer found; using PyMuPDF with OCR")
+            return PymupdfExtractor().extract(pdf_bytes, pages)
 
         return {
             "full_text": full_text,

@@ -3,6 +3,11 @@
 
 FROM python:3.14-slim-bookworm
 
+# Install Tesseract so PyMuPDF can OCR scanned PDFs that have no text layer.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr \
+    && rm -rf /var/lib/apt/lists/*
+
 # Install uv.
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
 
