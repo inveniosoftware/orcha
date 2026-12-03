@@ -455,6 +455,7 @@ def test_create_workflow_stamps_tenant_id(client, db_session, mocker):
         "url": "https://example.com/doc.pdf",
         "extractor": "pdfplumber",
         "pages": [1, 2],
+        "checksum": None,
     }
     assert wf.public_id == created_id
     assert response.json()["user_id"] == "user-123"
