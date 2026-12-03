@@ -2,16 +2,34 @@
 
 ## [Unreleased]
 
-### Features
+## [0.7.0] - 2026-12-03
 
-- *(funding)* Add retry policy
-- Add cli for evals
-  - Reuse app metadata extraction flow in evals
+### Added
 
-### Fixes
+- *(funding)* Add retry policy.
+- *(extractors)* Fall back to PyMuPDF with OCR for scanned PDFs without a usable text layer.
+- *(schema)* Support multiple affiliations per creator.
+  - **Breaking:** `creator_affiliations` is now `list[list[str]]`; `Creator.affiliation` becomes `Creator.affiliations`.
+- *(evals)* Add `orcha evals` CLI, reusing the app metadata extraction flow.
+  - Add `--category` filter by resource type, `--seed` for sampling, `--item-timeout` (default 120s), and `--ignore-langfuse-errors`.
+  - Print a line per finished item; progress goes to stderr so `results.md` keeps only results.
+  - Report precision, recall, F1 and accuracy, and write a cross-model summary README per CI run.
+  - Add GitLab evaluation pipeline with dataset sync, per-model parallel runs, and result comparison.
 
-- *(evals)* Improve dataset synchronization
-- Replace OUTPUT_RETRIES with RETRIES due to bump in pydantic-ai
+### Changed
+
+- Improve pdfplumber text extraction for two-column layouts and tighten the description prompt (fused words, hyphenation, neighbouring-column leakage).
+- Replace `output_retries` with `retries` for pydantic-ai v2.55; use `Generator` instead of deprecated `Iterator` with `contextmanager`.
+- Make Langfuse fully optional so the CLI starts without the `langfuse` extra.
+- *(evals)* Make `--samples` sampling deterministic and respect the requested size, including in Langfuse datasets.
+- *(evals)* Show runtime feedback with a progress bar and document expected sync/eval runtimes.
+
+### Fixed
+
+- *(evals)* Improve dataset synchronization: surface progress and concise HTTP errors, continue after 404s, hard-link cached objects, remove stale paths and exclude incomplete records.
+- *(evals)* Fetch arXiv preprints via arXiv; reject manifest records missing document or metadata; record Zenodo provenance on warm caches; skip incomplete records as a whole.
+- *(evals)* Skip Langfuse entirely when unavailable with `--ignore-langfuse-errors`, falling back to the local runner with the same Average Scores summary.
+- *(evals)* Show unchanged scores as unchanged in run summaries.
 
 
 ## [0.6.0] - 2026-09-08
@@ -152,7 +170,8 @@
 ## [0.0.1] - 2026-06-09
 _First release._
 
-[unreleased]: https://github.com/inveniosoftware/orcha/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/inveniosoftware/orcha/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/inveniosoftware/orcha/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/inveniosoftware/orcha/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/inveniosoftware/orcha/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/inveniosoftware/orcha/compare/v0.3.0...v0.4.0
