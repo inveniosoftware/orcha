@@ -139,6 +139,19 @@ class FundingSuggestion(BaseModel):
     value: list[ResolvedFunding]
 
 
+class JournalSuggestion(BaseModel):
+    """Suggestion for one journal field, e.g. `journal_volume`."""
+
+    field: Literal[
+        "journal_name",
+        "journal_issn",
+        "journal_volume",
+        "journal_issue",
+        "journal_pages",
+    ]
+    value: str
+
+
 MetadataSuggestion = Annotated[
     TitleSuggestion
     | DescriptionSuggestion
@@ -147,7 +160,8 @@ MetadataSuggestion = Annotated[
     | PublicationDateSuggestion
     | LicenseSuggestion
     | CopyrightSuggestion
-    | FundingSuggestion,
+    | FundingSuggestion
+    | JournalSuggestion,
     Field(discriminator="field"),
 ]
 
@@ -192,4 +206,15 @@ class MetadataSuggestions(BaseModel):
             )
         if metadata.copyright:
             suggestions.append(CopyrightSuggestion(value=metadata.copyright))
+        for field in [
+            "journal_name",
+            "journal_issn",
+            "journal_volume",
+            "journal_issue",
+            "journal_pages",
+        ]:
+            # Only the first journal: a document is published in one journal.
+            value = metadata.at(getattr(metadata, field), 0)
+            if value:
+                suggestions.append(JournalSuggestion(field=field, value=value))
         return cls(suggestions=suggestions)

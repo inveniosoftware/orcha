@@ -183,6 +183,53 @@ class ExtractedMetadata(BaseModel):
         ),
         examples=[["European Commission", "U.S. National Science Foundation", None]],
     )
+    journal_name: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Name of the journal this document is published in, often printed in "
+            "the header, footer, or citation line of the first page. Copy the full "
+            "name when it appears, otherwise the abbreviation as written. Never a "
+            "journal from the references; empty for preprints, theses, and reports."
+        ),
+        examples=[["The Astrophysical Journal", "Physics Letters B"]],
+    )
+    journal_issn: list[str] = Field(
+        default_factory=list,
+        description=(
+            "ISSN of the journal in the form 'NNNN-NNNN', where the last character "
+            "may be 'X'. Copy only an ISSN printed in the document and never fill "
+            "one in from memory; empty string if none is printed."
+        ),
+        examples=[["1538-4357", "0370-2693"]],
+    )
+    journal_volume: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Volume number of the journal, without prefixes such as 'Vol.'. In a "
+            "citation like 'ApJ 1002:8 (2026)' it is the number right after the "
+            "journal name ('1002'), not the year; empty string if not stated."
+        ),
+        examples=[["1002", "865"]],
+    )
+    journal_issue: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Issue number of the journal, without prefixes such as 'No.' or "
+            "'Issue'. Often missing, so never use the volume, year, or article "
+            "number instead; empty string if not stated."
+        ),
+        examples=[["1", ""]],
+    )
+    journal_pages: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Pages of the document in the journal: a range as 'first-last' without "
+            "'pp.' ('pp. 139-145' -> '139-145'), or the article number when the "
+            "journal numbers articles instead of pages ('ApJ 1002:8' -> '8'). Not "
+            "the page count; empty string if not stated."
+        ),
+        examples=[["8", "139-145"]],
+    )
 
     @staticmethod
     def at(values: list[str], i: int) -> str:
