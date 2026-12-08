@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-08
+
+### Added
+
+- *(workflow)* Add metadata comparison workflow
+  - *(schema)*: match and normalize for comparison pair
+- *(awards)*: add more funders
+- *(chore)*: add httpx2 to dev group due to starlette warning
+
 ## [0.7.0] - 2026-12-03
 
 ### Added
@@ -170,7 +179,8 @@
 ## [0.0.1] - 2026-06-09
 _First release._
 
-[Unreleased]: https://github.com/inveniosoftware/orcha/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/inveniosoftware/orcha/compare/v0.8.0...HEAD
+[0.7.0]: https://github.com/inveniosoftware/orcha/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/inveniosoftware/orcha/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/inveniosoftware/orcha/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/inveniosoftware/orcha/compare/v0.4.0...v0.5.0
