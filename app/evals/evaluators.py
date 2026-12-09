@@ -353,6 +353,20 @@ class Evaluator:
 
         return results
 
+    def journal_eval(self) -> dict[str, dict[str, Any]]:
+        """Compare the predicted journal fields with the expected ones."""
+        results = {}
+        for field in [
+            "journal_name",
+            "journal_issn",
+            "journal_volume",
+            "journal_issue",
+            "journal_pages",
+        ]:
+            predicted = self.pred.get(field) or [None]
+            results[field] = self._text_eval(self.exp.get(field), predicted[0])
+        return results
+
     def evaluate(self) -> dict[str, dict[str, Any]]:
         """Run all metadata comparisons and return the combined results."""
         return {
@@ -361,6 +375,7 @@ class Evaluator:
             "doi": self.doi_eval(),
             "publication_date": self.publication_date_eval(),
             **self.creators_eval(),
+            **self.journal_eval(),
         }
 
 
@@ -372,6 +387,11 @@ THRESHOLDS = {
     "creators_name": 0.8,
     "creators_orcid": 1.0,  # hard match
     "creators_affiliation": 0.8,
+    "journal_name": 0.8,
+    "journal_issn": 1.0,  # hard match
+    "journal_volume": 1.0,  # hard match
+    "journal_issue": 1.0,  # hard match
+    "journal_pages": 1.0,  # hard match
 }
 COUNT_KEYS = ("tp", "fp", "fn", "tn")
 
