@@ -7,6 +7,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 
 from app.config import get_settings
+from app.database.models import FeedbackRating
 from app.workflows.specs import WorkflowContext
 
 
@@ -39,3 +40,28 @@ def propagate_langfuse_context(
         metadata=_langfuse_metadata(context),
     ):
         yield
+
+
+def record_field_feedback(
+    *,
+    session_id: str,
+    field_path: str,
+    rating: FeedbackRating,
+    tenant_id: str,
+    user_id: str | None,
+    comment: str | None,
+) -> None:
+    """Push user feedback on one extracted field as a Langfuse score."""
+    if not get_settings().langfuse_enabled:
+        return
+
+    from langfuse import get_client
+
+    get_client().create_score(
+        session_id=session_id,
+        name=f"user_feedback:{field_path}",
+        value=1 if rating is FeedbackRating.POSITIVE else 0,
+        data_type="BOOLEAN",
+        comment=comment,
+        metadata={"tenantId": tenant_id, "userId": user_id},
+    )

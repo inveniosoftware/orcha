@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, select
 
 from app.database.models import FeedbackRating, WorkflowFeedback
+from app.observability import record_field_feedback
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +26,7 @@ class WorkflowFeedbackService:
         self,
         *,
         workflow_id: int,
+        public_id: str,
         tenant_id: str,
         field_path: str,
         rating: FeedbackRating,
@@ -48,6 +50,17 @@ class WorkflowFeedbackService:
         except SQLAlchemyError:
             logger.exception("Error creating workflow feedback")
             raise HTTPException(status_code=500, detail="Could not create feedback")
+        try:
+            record_field_feedback(
+                session_id=public_id,
+                field_path=field_path,
+                rating=rating,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                comment=comment,
+            )
+        except Exception:
+            logger.exception("Could not record Langfuse feedback score")
 
         return feedback
 
