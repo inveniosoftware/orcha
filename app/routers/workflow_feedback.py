@@ -48,6 +48,7 @@ async def create_feedback(
 
     return WorkflowFeedbackService(session).create(
         workflow_id=workflow.id,
+        public_id=workflow.public_id,
         tenant_id=auth.tenant_id,
         user_id=body.user_id,
         field_path=body.field_path,
