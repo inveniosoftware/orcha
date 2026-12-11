@@ -123,3 +123,21 @@ def test_creator_keeps_all_affiliations():
         ["ETH Zurich"],
         [],
     ]
+
+
+def test_journal_fields_become_one_suggestion_each():
+    """Each found journal field is its own suggestion; missing ones are skipped."""
+    metadata = ExtractedMetadata(
+        journal_name=["Nature"],
+        journal_issn=[""],
+        journal_volume=["625"],
+        journal_pages=["123-130"],
+    )
+
+    suggestions = MetadataSuggestions.from_extracted(metadata).suggestions
+
+    assert {s.field: s.value for s in suggestions} == {
+        "journal_name": "Nature",
+        "journal_volume": "625",
+        "journal_pages": "123-130",
+    }

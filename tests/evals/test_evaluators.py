@@ -93,3 +93,23 @@ def test_creator_with_multiple_affiliations_scores_each():
 
     assert result["creators_affiliation"]["score"] == 1.0
     assert result["creators_affiliation_indexed"]["score"] == 1.0
+
+
+def test_journal_fields_are_scored():
+    """Each journal field is compared, and any listed ISSN counts."""
+    expected = {
+        "journal_name": "Nature",
+        "journal_issn": ["0028-0836", "1476-4687"],  # print and online
+        "journal_volume": "625",
+        "journal_pages": "123-130",
+    }
+    predicted = {
+        "journal_name": ["Nature"],
+        "journal_issn": ["1476-4687"],
+        "journal_volume": ["625"],
+        "journal_pages": ["123-130"],
+    }
+
+    result = Evaluator({"expected_output": expected}, predicted).journal_eval()
+
+    assert all(row["score"] == 1.0 for row in result.values())

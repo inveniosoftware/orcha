@@ -16,6 +16,7 @@ def _expected_output_from_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
     title = metadata.get("title")
     if not title:
         title = metadata.get("titles")
+    journal = metadata.get("journal") or {}
 
     return {
         "title": title,
@@ -25,6 +26,12 @@ def _expected_output_from_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
         "creators": metadata.get("creators") or metadata.get("authors") or [],
         "doi": metadata.get("doi"),
         "publication_date": metadata.get("publication_date"),
+        "journal_name": journal.get("title"),
+        # Print and online ISSN: either one is counted as a match.
+        "journal_issn": [issn["value"] for issn in metadata.get("issn") or []],
+        "journal_volume": journal.get("volume"),
+        "journal_issue": journal.get("issue"),
+        "journal_pages": journal.get("pages"),
     }
 
 
