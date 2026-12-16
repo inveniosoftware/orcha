@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from enum import Enum
 
 from nanoid import generate
-from sqlalchemy import JSON, Column, DateTime
+from sqlalchemy import JSON, Column, DateTime, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 
@@ -69,6 +69,38 @@ class WorkflowFeedback(SQLModel, table=True):
     rating: FeedbackRating
     comment: str | None = None
     created: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
+class SuggestionCache(SQLModel, table=True):
+    """Cache of PDF text and resolved metadata suggestions, keyed by file checksum."""
+
+    __tablename__ = "suggestion_cache"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "checksum",
+            "extractor",
+            "pages_key",
+            name="uq_suggestion_cache_key",
+        ),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    tenant_id: str
+    checksum: str
+    extractor: str
+    pages_key: str
+    extraction_result: dict | None = Field(default=None, sa_column=Column(JSON))
+    suggestions: dict | None = Field(default=None, sa_column=Column(JSON))
+    source_workflow_id: str | None = None
+    created: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    updated: datetime = Field(
         default_factory=lambda: datetime.now(UTC),
         sa_column=Column(DateTime(timezone=True), nullable=False),
     )

@@ -45,6 +45,7 @@ class CompareMetadataParams(WorkflowParams):
     extractor: str = "pdfplumber"
     pages: list[int] | None = Field(default_factory=lambda: [1, 2])
     metadata: CurrentMetadata
+    checksum: str | None = None
 
 
 @workflow.defn
@@ -73,11 +74,15 @@ class CompareMetadata:
             # Activity 1: Extract PDF text
             content = await workflow.execute_activity(
                 extract_pdf_text,
-                ExtractPdfContentRequest(
-                    url=str(params.url),
-                    extractor=params.extractor,
-                    pages=params.pages,
-                ),
+                args=[
+                    ExtractPdfContentRequest(
+                        url=str(params.url),
+                        extractor=params.extractor,
+                        pages=params.pages,
+                        checksum=params.checksum,
+                    ),
+                    context,
+                ],
                 start_to_close_timeout=timedelta(minutes=5),
                 retry_policy=EXTRACT_PDF_TEXT_RETRY_POLICY,
             )
