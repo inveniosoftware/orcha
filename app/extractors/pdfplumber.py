@@ -39,6 +39,7 @@ class PdfplumberExtractor(BaseExtractor):
     ) -> Dict[str, Any]:
         """Extract content from PDF using pdfplumber."""
         import pdfplumber
+        from pdfplumber.utils.exceptions import MalformedPDFException
 
         full_text_parts = []
         tables = []
@@ -52,7 +53,15 @@ class PdfplumberExtractor(BaseExtractor):
 
             for page_num in page_indices:
                 page = pdf.pages[page_num]
-                page_annots = page.annots or []
+                try:
+                    page_annots = page.annots or []
+                except (MalformedPDFException, RecursionError) as exc:
+                    logger.error(
+                        "Failed to extract on page %d: %s",
+                        page_num + 1,
+                        exc,
+                    )
+                    page_annots = []
                 text = page.extract_text(**_TEXT_SETTINGS) or ""
                 # ORCIDs live only in link annotations. Splice each one next to its
                 # author so the pairing survives; a bare list misaligns when some
