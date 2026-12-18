@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- *(schema)* Add journal fields: `journal_name`, `journal_issn`, `journal_volume`, `journal_issue` and `journal_pages`. Each field is returned as a separate suggestion.
+- *(evals)* Score the journal fields against the dataset's journal and ISSN metadata.
+
 ## [0.8.0] - 2026-12-08
 
 ### Added

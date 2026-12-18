@@ -183,6 +183,62 @@ class ExtractedMetadata(BaseModel):
         ),
         examples=[["European Commission", "U.S. National Science Foundation", None]],
     )
+    journal_name: str | None = Field(
+        default=None,
+        description=(
+            "Name of the journal this document is published in, often printed in "
+            "the header, footer, or citation line of the first page. Copy the full "
+            "name when it appears, otherwise the abbreviation as written. Never a "
+            "journal from the references; None for preprints, theses, and reports."
+        ),
+        examples=["The Astrophysical Journal", "Physics Letters B"],
+    )
+    journal_issn: str | None = Field(
+        default=None,
+        description=(
+            "ISSN of the journal in the form 'NNNN-NNNN', where the last character "
+            "may be 'X'. Copy only an ISSN printed in the document and never fill "
+            "one in from memory; None if none is printed."
+        ),
+        examples=["1538-4357", "0370-2693"],
+    )
+    journal_volume: str | None = Field(
+        default=None,
+        description=(
+            "Volume number of the journal, without prefixes such as 'Vol.'. In a "
+            "citation like 'ApJ 1002:8 (2026)' it is the number right after the "
+            "journal name ('1002'), not the year; None if not stated."
+        ),
+        examples=["1002", "865"],
+    )
+    journal_issue: str | None = Field(
+        default=None,
+        description=(
+            "Issue number of the journal, without prefixes such as 'No.' or "
+            "'Issue'. Often missing, so never use the volume, year, or article "
+            "number instead; None if not stated."
+        ),
+        examples=["1", "12"],
+    )
+    journal_pages: str | None = Field(
+        default=None,
+        description=(
+            "Pages of the document in the journal: a single page or a range as "
+            "'first-last' without 'pp.' ('pp. 139-145' -> '139-145'). Page numbers "
+            "are below 1000. None if not stated."
+        ),
+        examples=["8", "139-145"],
+    )
+    journal_article_number: str | None = Field(
+        default=None,
+        description=(
+            "Article number, for journals that number articles instead of pages. "
+            "Often printed in the header, footer, or citation line, e.g. "
+            "'2024 JINST 19 P05021' -> 'P05021' or 'Phys. Rev. D 110, 041103' "
+            "-> '041103'. Copy it as written. None if not stated."
+        ),
+        examples=["P05021", "012125"],
+    )
 
     @staticmethod
     def at(values: list[str], i: int) -> str:

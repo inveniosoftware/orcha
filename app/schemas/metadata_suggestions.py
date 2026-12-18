@@ -139,6 +139,19 @@ class FundingSuggestion(BaseModel):
     value: list[ResolvedFunding]
 
 
+class JournalSuggestion(BaseModel):
+    """Suggestion for one journal field, e.g. `journal_volume`."""
+
+    field: Literal[
+        "journal_name",
+        "journal_issn",
+        "journal_volume",
+        "journal_issue",
+        "journal_pages",
+    ]
+    value: str
+
+
 MetadataSuggestion = Annotated[
     TitleSuggestion
     | DescriptionSuggestion
@@ -147,7 +160,8 @@ MetadataSuggestion = Annotated[
     | PublicationDateSuggestion
     | LicenseSuggestion
     | CopyrightSuggestion
-    | FundingSuggestion,
+    | FundingSuggestion
+    | JournalSuggestion,
     Field(discriminator="field"),
 ]
 
@@ -192,4 +206,19 @@ class MetadataSuggestions(BaseModel):
             )
         if metadata.copyright:
             suggestions.append(CopyrightSuggestion(value=metadata.copyright))
+        for field in [
+            "journal_name",
+            "journal_issn",
+            "journal_volume",
+            "journal_issue",
+        ]:
+            value = getattr(metadata, field)
+            if value:
+                suggestions.append(JournalSuggestion(field=field, value=value))
+        # The deposit form has one input for "page range or article number".
+        # Prefer the article number: when a document has both, its pages are
+        # usually numbered within the article (1-N).
+        pages = metadata.journal_article_number or metadata.journal_pages
+        if pages:
+            suggestions.append(JournalSuggestion(field="journal_pages", value=pages))
         return cls(suggestions=suggestions)

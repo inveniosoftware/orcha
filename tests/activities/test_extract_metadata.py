@@ -123,3 +123,33 @@ def test_creator_keeps_all_affiliations():
         ["ETH Zurich"],
         [],
     ]
+
+
+def test_journal_fields_become_one_suggestion_each():
+    """Each found journal field is its own suggestion; missing ones are skipped."""
+    metadata = ExtractedMetadata(
+        journal_name="Nature",
+        journal_issn=None,
+        journal_volume="625",
+        journal_pages="123-130",
+    )
+
+    suggestions = MetadataSuggestions.from_extracted(metadata).suggestions
+
+    assert {s.field: s.value for s in suggestions} == {
+        "journal_name": "Nature",
+        "journal_volume": "625",
+        "journal_pages": "123-130",
+    }
+
+
+def test_journal_article_number_is_preferred_over_pages():
+    """The form has one input for both; the article number wins over pages."""
+    metadata = ExtractedMetadata(
+        journal_pages="1-7",
+        journal_article_number="P05021",
+    )
+
+    suggestions = MetadataSuggestions.from_extracted(metadata).suggestions
+
+    assert {s.field: s.value for s in suggestions} == {"journal_pages": "P05021"}
