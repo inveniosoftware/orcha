@@ -231,6 +231,7 @@ async def run(
     semaphore = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
 
     completed = 0
+    failures = []
 
     def report(record_id: str, started: float, outcome: str, error=None) -> None:
         """Print one line per finished item, so CI logs show progress too."""
@@ -254,12 +255,23 @@ async def run(
                     ),
                     timeout=item_timeout,
                 )
-            except TimeoutError:
-                error = TimeoutError(f"timed out after {item_timeout:g}s")
-                report(record_id, started, "failed", error)
-                raise error from None
             except Exception as error:
-                report(record_id, started, "failed", error)
+                # Exception messages can include credentials or document content.
+                reason = type(error).__name__
+                status = getattr(error, "status_code", None)
+                if isinstance(error, TimeoutError):
+                    reason = f"Timeout ({item_timeout:g}s)"
+                elif isinstance(status, int):
+                    reason = f"HTTP {status} ({reason})"
+                elif reason == "PdfminerException":
+                    reason = "Could not read PDF"
+                failures.append(
+                    {
+                        "pdf_filename": Path(item["input"]["pdf_path"]).name,
+                        "reason": reason,
+                    }
+                )
+                report(record_id, started, "failed", reason)
                 raise
             result["duration_seconds"] = round(time.perf_counter() - started, 2)
             report(record_id, started, f"{result['comparison']['average_score']:.3f}")
@@ -301,10 +313,16 @@ async def run(
                 **run_info,
                 "dataset_commit": state.get("dataset_git_commit"),
                 "total_items": len(items),
+                "failures": sorted(
+                    failures, key=lambda failure: failure["pdf_filename"]
+                ),
                 "duration_seconds": round(time.perf_counter() - started, 2),
             },
         )
         print(f"Wrote {len(results)} results to {path}")
+
+    if not results:
+        raise ValueError("No evaluation items were scored.")
 
     print(f"{extractor} / {settings.llm}")
     scores = []
