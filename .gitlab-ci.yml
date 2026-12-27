@@ -28,6 +28,12 @@ stages:
 sync_dataset:
   extends: .eval-job
   stage: sync
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    # Releases always run, even when nothing changed.
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+      variables:
+        EVALS_FORCE: "--force"
   cache:
     key: orcha-eval-dataset
     # Only the object store; the dataset dir is hard links that zip would duplicate.
@@ -38,10 +44,8 @@ sync_dataset:
   script:
     - uv sync --locked --no-cache
     - uv run orcha evals sync_dataset
-    - >
-      uv run python -c "import json, os;
-      state = json.load(open(os.environ['XDG_CACHE_HOME'] + '/orcha-eval-dataset/dataset/.dataset-state.json'));
-      print('DATASET_COMMIT=' + state['dataset_git_commit'])" > dataset.env
+    # Pins the dataset commit, and skips the run when nothing changed since the last one.
+    - python -m app.evals.run_state --results-repo "$EVAL_RESULTS_REPO" $EVALS_FORCE > dataset.env
     - cat dataset.env
   artifacts:
     reports:
@@ -67,25 +71,16 @@ evals:
     paths:
       - .cache/orcha-eval-dataset/objects
     policy: pull
-  before_script:
-    - uv sync --locked --no-cache --extra langfuse
   script:
+    - '[ "$EVALS_RUN" = 1 ] || { echo "Skipping: see sync_dataset"; exit 0; }'
+    # Create the output folder first, so publish_results sees every failed model.
+    - mkdir -p "eval-out/$MODEL"
+    - uv sync --locked --no-cache --extra langfuse
     - uv run orcha evals sync_dataset --ref "$DATASET_COMMIT"
-    - |
-      set -eo pipefail
-      out="eval-out/$MODEL"
-      mkdir -p "$out"
-
-      uv run orcha evals run \
-        --model "litellm/$MODEL" \
-        --langfuse \
-        --ignore-langfuse-errors \
-        --save-json \
-        --output "$out" \
-        | tee "$out/results.md"
-
-      # Fail if the eval produced no scores
-      grep -q "Average Scores:" "$out/results.md"
+    - >
+      uv run orcha evals run --model "litellm/$MODEL"
+      --langfuse --ignore-langfuse-errors
+      --save-json --output "eval-out/$MODEL"
   # Also upload on failure, so publish_results can name the models without results.
   artifacts:
     when: always
@@ -97,7 +92,8 @@ evals:
 publish_results:
   extends: .eval-job
   stage: publish
-  needs: [evals]
+  # sync_dataset for its dotenv variables.
+  needs: [sync_dataset, evals]
   # Publish the models that succeeded even when another model's job failed.
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
@@ -105,58 +101,13 @@ publish_results:
     - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
       when: always
   script:
-    - |
-      set -eo pipefail
-      # One timestamp per pipeline, used for the results folder
-      run_id="$(echo "${CI_PIPELINE_CREATED_AT%Z}" | tr ':' '-')"
-
-      git clone --depth 1 \
-        "https://oauth2:${EVAL_RESULTS_TOKEN}@${EVAL_RESULTS_REPO#https://}" \
-        eval-results-repo
-      results_dir="eval-results-repo/results"
-      mkdir -p "$results_dir"
-
-      published=0
-      missing=()
-      for out in eval-out/*/; do
-        [ -d "$out" ] || continue
-        model="$(basename "$out")"
-        # Failed jobs upload partial output; keep only runs with scores and JSON.
-        if ! grep -qs "Average Scores:" "$out/results.md" || ! ls "$out"/*.json >/dev/null 2>&1; then
-          missing+=(--missing "$model")
-          continue
-        fi
-
-        # Latest previous report for this model
-        previous=$(ls -d "$results_dir"/*/"$model"/ 2>/dev/null | sort | tail -n 1 || true)
-
-        {
-          if [ -n "$previous" ] && [ -f "${previous}report.md" ]; then
-            python app/evals/compare_results.py "${previous}report.md" "$out/results.md"
-          else
-            echo "No previous results for $model, skipping comparison"
-          fi
-
-          printf '\n\n---\n\n'
-          cat "$out/results.md"
-        } > "$out/report.md"
-
-        mkdir -p "$results_dir/$run_id/$model"
-        cp "$out/report.md" "$out"/*.json "$results_dir/$run_id/$model/"
-        published=$((published + 1))
-      done
-
-      if [ "$published" -eq 0 ]; then
-        echo "No model produced results" >&2
-        exit 1
-      fi
-
-      # Cross-model summary, shown by GitLab when browsing the run folder
-      python app/evals/summarize_run.py "$results_dir" "$run_id" "${missing[@]}"
-
-      cd eval-results-repo
-      git config user.name "Orcha CI"
-      git config user.email "orcha-ci@gitlab.cern.ch"
-      git add results
-      git commit -m "Add eval results: $run_id"
-      git push
+    - '[ "$EVALS_RUN" = 1 ] || { echo "Skipping: see sync_dataset"; exit 0; }'
+    - >
+      python -m app.evals.publish
+      --results-repo "$EVAL_RESULTS_REPO"
+      --run-id "$CI_PIPELINE_CREATED_AT"
+      --code-tree "$CODE_TREE"
+      --dataset-commit "$DATASET_COMMIT"
+      --pipeline-url "$CI_PIPELINE_URL"
+      --pipeline-id "$CI_PIPELINE_ID"
+      --commit "$CI_COMMIT_SHORT_SHA"

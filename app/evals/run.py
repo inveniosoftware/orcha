@@ -19,6 +19,7 @@ from app.activities.extract_metadata import extract_metadata_record
 from app.config import get_settings
 from app.extractors import get_extractor
 
+from .compare_results import format_items, format_scores
 from .dataset import (
     filter_categories,
     get_or_create_langfuse_dataset,
@@ -137,20 +138,6 @@ async def _run_local(items, extract) -> list[dict]:
     )
     # Failures were already reported as each item finished.
     return [outcome for outcome in outcomes if not isinstance(outcome, BaseException)]
-
-
-def format_scores(results: list[dict]) -> str:
-    """Summarize local results in the same format as Langfuse experiments."""
-    values: dict[str, list[float]] = {}
-    for result in results:
-        for evaluation in item_summary_evaluator(output=result):
-            values.setdefault(str(evaluation.name), []).append(float(evaluation.value))
-    lines = ["Average Scores:"]
-    lines += [f"  • {name}: {sum(v) / len(v):.3f}" for name, v in values.items()]
-    summaries = values.get("item_summary", [])
-    run_average = round(sum(summaries) / len(summaries), 2) if summaries else 0.0
-    lines += ["", "Run Evaluations:", f"  • run_average_score: {run_average:.3f}"]
-    return "\n".join(lines)
 
 
 def _connect_langfuse(items, prompt_name, ignore_errors=False):
@@ -287,7 +274,6 @@ async def run(
         "langfuse": "unavailable" if use_langfuse else "disabled",
         "prompt_version": None,
     }
-    # Progress goes to stderr, so it stays out of the results CI tees from stdout.
     with Progress(console=Console(stderr=True)) as progress:
         progress_task = progress.add_task("Running evaluations", total=len(items))
         if langfuse:
@@ -325,13 +311,6 @@ async def run(
         raise ValueError("No evaluation items were scored.")
 
     print(f"{extractor} / {settings.llm}")
-    scores = []
-    for result in results:
-        score = result["comparison"]["average_score"]
-        scores.append(score)
-        name = result["pdf_filename"].split("__")[0]
-        print(f"  {name}: {score:.4f}")
-    average = sum(scores) / len(scores) if scores else 0.0
-    print(f"Average: {average:.4f} ({len(results)}/{len(items)} items)")
+    print(format_items(results, len(items)))
 
     return results
