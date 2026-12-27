@@ -79,6 +79,7 @@ def save_local_results(
     payload = {
         "extractor": extractor,
         "model": model,
+        **(run_info or {}),
         "item_count": len(results),
         "average_score": round(sum(scores) / len(scores), 4) if scores else 0.0,
         "metrics": {name: metrics_from_counts(c) for name, c in pooled.items()},
