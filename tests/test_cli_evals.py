@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -9,6 +10,37 @@ from typer.testing import CliRunner
 from app.cli.main import app
 
 runner = CliRunner()
+
+
+def test_no_scored_items_saves_json_and_fails(tmp_path):
+    """A failed extraction still leaves the item counts for CI."""
+    dataset = tmp_path / "dataset"
+    (dataset / "metadata").mkdir(parents=True)
+    (dataset / ".dataset-state.json").write_text('{"dataset_git_commit":"abc"}')
+    (dataset / "metadata/a.json").write_text('{"file_paths":["a.pdf"]}')
+    (dataset / "a.pdf").write_bytes(b"invalid PDF")
+    output = tmp_path / "out"
+    result = runner.invoke(
+        app,
+        [
+            "evals",
+            "run",
+            "--target",
+            str(tmp_path),
+            "--save-json",
+            "--output",
+            str(output),
+        ],
+    )
+    assert result.exit_code == 1
+    assert "No evaluation items were scored." in result.stderr
+    (path,) = output.glob("*.json")
+    payload = json.loads(path.read_text())
+    assert payload["item_count"] == 0
+    assert payload["total_items"] == 1
+    assert payload["failures"] == [
+        {"pdf_filename": "a.pdf", "reason": "Could not read PDF"}
+    ]
 
 
 def test_run_evals_sets_model_and_passes_options(monkeypatch):

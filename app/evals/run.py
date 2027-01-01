@@ -19,6 +19,7 @@ from app.activities.extract_metadata import extract_metadata_record
 from app.config import get_settings
 from app.extractors import get_extractor
 
+from .compare_results import format_items, format_scores
 from .dataset import (
     filter_categories,
     get_or_create_langfuse_dataset,
@@ -79,6 +80,7 @@ def save_local_results(
     payload = {
         "extractor": extractor,
         "model": model,
+        **(run_info or {}),
         "item_count": len(results),
         "average_score": round(sum(scores) / len(scores), 4) if scores else 0.0,
         "metrics": {name: metrics_from_counts(c) for name, c in pooled.items()},
@@ -136,20 +138,6 @@ async def _run_local(items, extract) -> list[dict]:
     )
     # Failures were already reported as each item finished.
     return [outcome for outcome in outcomes if not isinstance(outcome, BaseException)]
-
-
-def format_scores(results: list[dict]) -> str:
-    """Summarize local results in the same format as Langfuse experiments."""
-    values: dict[str, list[float]] = {}
-    for result in results:
-        for evaluation in item_summary_evaluator(output=result):
-            values.setdefault(str(evaluation.name), []).append(float(evaluation.value))
-    lines = ["Average Scores:"]
-    lines += [f"  • {name}: {sum(v) / len(v):.3f}" for name, v in values.items()]
-    summaries = values.get("item_summary", [])
-    run_average = round(sum(summaries) / len(summaries), 2) if summaries else 0.0
-    lines += ["", "Run Evaluations:", f"  • run_average_score: {run_average:.3f}"]
-    return "\n".join(lines)
 
 
 def _connect_langfuse(items, prompt_name, ignore_errors=False):
@@ -230,6 +218,7 @@ async def run(
     semaphore = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
 
     completed = 0
+    failures = []
 
     def report(record_id: str, started: float, outcome: str, error=None) -> None:
         """Print one line per finished item, so CI logs show progress too."""
@@ -253,12 +242,23 @@ async def run(
                     ),
                     timeout=item_timeout,
                 )
-            except TimeoutError:
-                error = TimeoutError(f"timed out after {item_timeout:g}s")
-                report(record_id, started, "failed", error)
-                raise error from None
             except Exception as error:
-                report(record_id, started, "failed", error)
+                # Exception messages can include credentials or document content.
+                reason = type(error).__name__
+                status = getattr(error, "status_code", None)
+                if isinstance(error, TimeoutError):
+                    reason = f"Timeout ({item_timeout:g}s)"
+                elif isinstance(status, int):
+                    reason = f"HTTP {status} ({reason})"
+                elif reason == "PdfminerException":
+                    reason = "Could not read PDF"
+                failures.append(
+                    {
+                        "pdf_filename": Path(item["input"]["pdf_path"]).name,
+                        "reason": reason,
+                    }
+                )
+                report(record_id, started, "failed", reason)
                 raise
             result["duration_seconds"] = round(time.perf_counter() - started, 2)
             report(record_id, started, f"{result['comparison']['average_score']:.3f}")
@@ -274,7 +274,6 @@ async def run(
         "langfuse": "unavailable" if use_langfuse else "disabled",
         "prompt_version": None,
     }
-    # Progress goes to stderr, so it stays out of the results CI tees from stdout.
     with Progress(console=Console(stderr=True)) as progress:
         progress_task = progress.add_task("Running evaluations", total=len(items))
         if langfuse:
@@ -300,19 +299,18 @@ async def run(
                 **run_info,
                 "dataset_commit": state.get("dataset_git_commit"),
                 "total_items": len(items),
+                "failures": sorted(
+                    failures, key=lambda failure: failure["pdf_filename"]
+                ),
                 "duration_seconds": round(time.perf_counter() - started, 2),
             },
         )
         print(f"Wrote {len(results)} results to {path}")
 
+    if not results:
+        raise ValueError("No evaluation items were scored.")
+
     print(f"{extractor} / {settings.llm}")
-    scores = []
-    for result in results:
-        score = result["comparison"]["average_score"]
-        scores.append(score)
-        name = result["pdf_filename"].split("__")[0]
-        print(f"  {name}: {score:.4f}")
-    average = sum(scores) / len(scores) if scores else 0.0
-    print(f"Average: {average:.4f} ({len(results)}/{len(items)} items)")
+    print(format_items(results, len(items)))
 
     return results
